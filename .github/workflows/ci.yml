@@ -27,3 +27,7 @@ jobs:
           python-version: '3.12'
       - name: Compile all Python files
         run: python -m compileall -q .
+      - name: Install test dependencies
+        run: pip install pytest
+      - name: Test
+        run: pytest -q
