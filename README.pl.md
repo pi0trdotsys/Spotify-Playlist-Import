@@ -8,7 +8,7 @@
 [![CI](https://github.com/pi0trdotsys/Spotify-Playlist-Import/actions/workflows/ci.yml/badge.svg)](https://github.com/pi0trdotsys/Spotify-Playlist-Import/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/language-Python-3776AB)
 
-Przydatne przy zmianie konta Spotify — automatycznie przenosi polubione utwory.
+Przydatne przy zmianie konta Spotify - automatycznie przenosi polubione utwory.
 
 ![Aplikacja re:liked w trakcie importu polubionych utworów (tryb demo)](docs/reliked.png)
 
@@ -21,7 +21,7 @@ Przydatne przy zmianie konta Spotify — automatycznie przenosi polubione utwory
   - Nazwa konta docelowego widoczna przed importem.
   - Pomijanie już polubionych utworów.
   - Pasek postępu na żywo i ponawianie nieudanych paczek.
-  - Tryb demo (`--demo`) — pokaz bez logowania i bez zmian na koncie.
+  - Tryb demo (`--demo`) - pokaz bez logowania i bez zmian na koncie.
   - Przeciąganie pliku CSV do okna działa, gdy zainstalowany jest `tkinterdnd2`.
 - Client ID i Client Secret można wpisać w **Ustawieniach** (zapisują się w `.env`).
 - Od marca 2026 aplikacje Spotify w trybie Development zapisują utwory przez `PUT /me/library`; korzystają z niego zarówno skrypty, jak i aplikacja okienkowa, a w razie potrzeby wracają do `PUT /me/tracks`.
@@ -30,7 +30,7 @@ Przydatne przy zmianie konta Spotify — automatycznie przenosi polubione utwory
 
 - Python, Tkinter (aplikacja okienkowa)
 - [spotipy](https://github.com/spotipy-dev/spotipy), python-dotenv
-- pandas (skrypty CLI), Pillow (grafika aplikacji okienkowej), tkinterdnd2 (opcjonalnie — przeciąganie plików)
+- pandas (skrypty CLI), Pillow (grafika aplikacji okienkowej), tkinterdnd2 (opcjonalnie - przeciąganie plików)
 - CI w GitHub Actions (sprawdzenie składni `python -m compileall`)
 
 ## Szybki start
@@ -53,21 +53,21 @@ python spotify_import_gui.py --demo     # pokaz bez logowania i bez zmian na kon
 
 ### Skrypt
 
-**Krok 1 — Eksport z Exportify**
+**Krok 1 - Eksport z Exportify**
 
 Wejdź na https://exportify.net/, zaloguj się starym kontem i pobierz **Liked Songs** jako CSV.
 Zapisz plik jako `Liked_Songs.csv` w katalogu projektu.
 
-**Krok 2 — Utwórz aplikację w Spotify Developer Dashboard**
+**Krok 2 - Utwórz aplikację w Spotify Developer Dashboard**
 
 1. Wejdź na https://developer.spotify.com/dashboard/create
 2. Wypełnij formularz (nazwa i opis dowolne)
 3. W polu **Redirect URIs** wpisz dokładnie: `http://127.0.0.1:8888/callback`
 4. W sekcji **APIs used** zaznacz tylko: **Web API**
-   (Web Playback SDK, Android, iOS, Ads API — **nie są potrzebne**)
-5. Zapisz i wejdź w ustawienia aplikacji — skopiuj **Client ID** i **Client Secret**
+   (Web Playback SDK, Android, iOS, Ads API - **nie są potrzebne**)
+5. Zapisz i wejdź w ustawienia aplikacji - skopiuj **Client ID** i **Client Secret**
 
-**Krok 3 — Konfiguracja `.env`**
+**Krok 3 - Konfiguracja `.env`**
 
 Skopiuj plik przykładowy i uzupełnij swoje dane:
 
@@ -84,20 +84,20 @@ SPOTIFY_REDIRECT_URI=http://127.0.0.1:8888/callback
 CSV_FILE=Liked_Songs.csv
 ```
 
-**Krok 4 — Instalacja zależności**
+**Krok 4 - Instalacja zależności**
 
 ```bash
 pip install spotipy pandas python-dotenv
 ```
 
-**Krok 5 — Uruchomienie**
+**Krok 5 - Uruchomienie**
 
 ```bash
 python3 spotify_import_with_credentials.py
 ```
 
 Przy pierwszym uruchomieniu otworzy się przeglądarka z prośbą o autoryzację.
-Po zalogowaniu zostaniesz przekierowany na `http://127.0.0.1:8888/callback` — to normalne.
+Po zalogowaniu zostaniesz przekierowany na `http://127.0.0.1:8888/callback` - to normalne.
 
 ## Status projektu
 
@@ -105,7 +105,7 @@ Aktywny (Active)
 
 ## Licencja
 
-MIT — zobacz [LICENSE](LICENSE).
+MIT - zobacz [LICENSE](LICENSE).
 
 ## Rozwiązywanie problemów
 
@@ -127,7 +127,7 @@ Skopiuj URL wypisany w terminalu i wklej go ręcznie do przeglądarki.
 
 ## .gitignore
 
-Upewnij się, że `.env` i `.cache` są w `.gitignore` — nie wrzucaj credentiali na GitHub:
+Upewnij się, że `.env` i `.cache` są w `.gitignore` - nie wrzucaj credentiali na GitHub:
 
 ```
 .env
