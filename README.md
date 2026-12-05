@@ -8,7 +8,7 @@
 [![CI](https://github.com/pi0trdotsys/Spotify-Playlist-Import/actions/workflows/ci.yml/badge.svg)](https://github.com/pi0trdotsys/Spotify-Playlist-Import/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/language-Python-3776AB)
 
-Useful when changing your Spotify account — automatically transfers your liked songs.
+Useful when changing your Spotify account - automatically transfers your liked songs.
 
 ![re:liked desktop app importing liked songs (demo mode)](docs/reliked.png)
 
@@ -53,21 +53,21 @@ python spotify_import_gui.py --demo     # walkthrough without login or account c
 
 ### Script
 
-**Step 1 — Export with Exportify**
+**Step 1 - Export with Exportify**
 
 Go to https://exportify.net/, log in with your old account and download **Liked Songs** as CSV.
 Save the file as `Liked_Songs.csv` in the project directory.
 
-**Step 2 — Create a Spotify Developer App**
+**Step 2 - Create a Spotify Developer App**
 
 1. Go to https://developer.spotify.com/dashboard/create
 2. Fill in the form (name and description can be anything)
 3. In the **Redirect URIs** field enter exactly: `http://127.0.0.1:8888/callback`
 4. Under **APIs used** check only: **Web API**
-   (Web Playback SDK, Android, iOS, Ads API — **not needed**)
-5. Save and go to app settings — copy your **Client ID** and **Client Secret**
+   (Web Playback SDK, Android, iOS, Ads API - **not needed**)
+5. Save and go to app settings - copy your **Client ID** and **Client Secret**
 
-**Step 3 — Configure `.env`**
+**Step 3 - Configure `.env`**
 
 Copy the example file and fill in your credentials:
 
@@ -84,20 +84,20 @@ SPOTIFY_REDIRECT_URI=http://127.0.0.1:8888/callback
 CSV_FILE=Liked_Songs.csv
 ```
 
-**Step 4 — Install dependencies**
+**Step 4 - Install dependencies**
 
 ```bash
 pip install spotipy pandas python-dotenv
 ```
 
-**Step 5 — Run**
+**Step 5 - Run**
 
 ```bash
 python3 spotify_import_with_credentials.py
 ```
 
 On first run a browser window will open asking you to authorize.
-After logging in you'll be redirected to `http://127.0.0.1:8888/callback` — that's expected.
+After logging in you'll be redirected to `http://127.0.0.1:8888/callback` - that's expected.
 
 ## Project status
 
@@ -105,7 +105,7 @@ Active
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT - see [LICENSE](LICENSE).
 
 ## Troubleshooting
 
@@ -127,7 +127,7 @@ Copy the URL printed in the terminal and paste it manually into your browser.
 
 ## .gitignore
 
-Make sure `.env` and `.cache` are in `.gitignore` — don't push credentials to GitHub:
+Make sure `.env` and `.cache` are in `.gitignore` - don't push credentials to GitHub:
 
 ```
 .env
