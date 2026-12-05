@@ -1,4 +1,4 @@
-spotipy>=2.25
+spotipy>=2.26.0
 python-dotenv>=1.0
 pandas>=2.0          # skrypty CLI
 pillow>=10.0         # grafika aplikacji okienkowej
