@@ -1,81 +1,86 @@
-# Spotify Playlist Import (re:liked)
+<div align="center">
 
-**Move your Spotify library to a new account automatically · Automatyczne przenoszenie biblioteki Spotify na nowe konto**
+# re:liked
+
+**Przenosi polubione utwory na nowe konto Spotify, bez ponownego klikania każdego serduszka.**
 
 [🇬🇧 English](README.md) · 🇵🇱 Polski
 
-[![License](https://img.shields.io/github/license/pi0trdotsys/Spotify-Playlist-Import)](LICENSE)
 [![CI](https://github.com/pi0trdotsys/Spotify-Playlist-Import/actions/workflows/ci.yml/badge.svg)](https://github.com/pi0trdotsys/Spotify-Playlist-Import/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/language-Python-3776AB)
+[![Release](https://img.shields.io/github/v/release/pi0trdotsys/Spotify-Playlist-Import)](https://github.com/pi0trdotsys/Spotify-Playlist-Import/releases/latest)
+![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+[![License](https://img.shields.io/github/license/pi0trdotsys/Spotify-Playlist-Import)](LICENSE)
 
-Przydatne przy zmianie konta Spotify - automatycznie przenosi polubione utwory.
+[Zgłoś problem](https://github.com/pi0trdotsys/Spotify-Playlist-Import/issues)
 
-![Aplikacja re:liked w trakcie importu polubionych utworów (tryb demo)](docs/reliked.png)
+</div>
+
+Zmiana konta Spotify zwykle oznacza pustą listę polubionych utworów. re:liked czyta tę listę z pliku CSV wyeksportowanego ze starego konta i dodaje wszystkie utwory na nowym. Do wyboru jest aplikacja okienkowa albo skrypt w terminalu. Program tylko dodaje utwory: z żadnego konta nic nie znika.
+
+## Zrzuty ekranu
+
+![Okno re:liked w trakcie importu w trybie demo: po lewej plik CSV, konto docelowe i pasek postępu, po prawej lista utworów](docs/reliked.png)
 
 ## Funkcje
 
-- Przenosi polubione utwory na nowe konto Spotify z eksportu CSV (skrypt lub aplikacja okienkowa).
-- Aplikacja okienkowa (re:liked): ciemna aplikacja w Tkinter robi to samo co skrypt, ale bez terminala.
-  - Podgląd CSV z wyszukiwarką.
-  - Logowanie do Spotify w przeglądarce.
-  - Nazwa konta docelowego widoczna przed importem.
-  - Pomijanie już polubionych utworów.
-  - Pasek postępu na żywo i ponawianie nieudanych paczek.
-  - Tryb demo (`--demo`) - pokaz bez logowania i bez zmian na koncie.
-  - Przeciąganie pliku CSV do okna działa, gdy zainstalowany jest `tkinterdnd2`.
-- Client ID i Client Secret można wpisać w **Ustawieniach** (zapisują się w `.env`).
-- Od marca 2026 aplikacje Spotify w trybie Development zapisują utwory przez `PUT /me/library`; korzystają z niego zarówno skrypty, jak i aplikacja okienkowa, a w razie potrzeby wracają do `PUT /me/tracks`.
+- **Aplikacja okienkowa:** wybierasz plik CSV, łączysz nowe konto i patrzysz na postęp, bez terminala.
+- **Podgląd z wyszukiwarką:** przed wysłaniem czegokolwiek widać utwory, łączny czas i liczbę wykonawców.
+- **Najpierw nazwa konta docelowego:** widać ją przed importem, więc utwory nie trafią na niewłaściwe konto.
+- **Bez powtórek:** utwory, które już są polubione, są pomijane, więc import można przerwać i wznowić później.
+- **Zachowana kolejność:** aplikacja dodaje najstarsze utwory jako pierwsze, więc najnowsze zostają na górze listy.
+- **Ponawianie nieudanych paczek:** paczka z błędem jest wysyłana jeszcze raz sama, a jeden przycisk powtarza to, czego nadal brakuje.
+- **Tryb demo:** `--demo` pokazuje całą aplikację bez logowania i bez zmian na jakimkolwiek koncie.
+- **Przeciąganie pliku:** plik CSV można upuścić na okno (wymaga `tkinterdnd2`, które jest w `requirements.txt`).
+- **Ustawienia w aplikacji:** Client ID i Client Secret wpisujesz w oknie, zamiast ręcznie edytować `.env`.
+- **Gotowe na API Spotify z 2026 roku:** od marca 2026 aplikacje w trybie Development zapisują utwory przez `PUT /me/library`. Aplikacja i oba skrypty z tego korzystają, a w razie potrzeby wracają do `PUT /me/tracks`.
 
-## Technologie
+## Jak zacząć
 
-- Python, Tkinter (aplikacja okienkowa)
-- [spotipy](https://github.com/spotipy-dev/spotipy), python-dotenv
-- pandas (skrypty CLI), Pillow (grafika aplikacji okienkowej), tkinterdnd2 (opcjonalnie - przeciąganie plików)
-- CI w GitHub Actions (sprawdzenie składni `python -m compileall`)
+Potrzebujesz Pythona 3.11 lub nowszego i własnej aplikacji w panelu Spotify.
 
-## Szybki start
-
-Jak to działa:
-
-1. Eksportujesz polubione utwory ze starego konta do CSV.
-2. Uruchamiasz skrypt (lub aplikację okienkową) na nowym koncie.
-3. Wszystkie utwory trafiają do polubionych.
-
-### Aplikacja okienkowa
+### Instalacja
 
 ```bash
+git clone https://github.com/pi0trdotsys/Spotify-Playlist-Import.git
+cd Spotify-Playlist-Import
 pip install -r requirements.txt
+```
+
+### Eksport utworów ze starego konta
+
+1. Wejdź na [exportify.net](https://exportify.net/) i zaloguj się **starym** kontem.
+2. Pobierz **Liked Songs** jako CSV.
+3. Zapisz plik w katalogu projektu jako `Liked_Songs.csv`, zastępując ten, który już tam jest.
+
+> [!IMPORTANT]
+> Plik `Liked_Songs.csv` w tym repozytorium to tylko przykład. Aplikacja i skrypty czytają go domyślnie, więc bez podmiany zaimportujesz cudze utwory.
+
+### Aplikacja w panelu Spotify
+
+1. Wejdź do [panelu Spotify](https://developer.spotify.com/dashboard/create) i wypełnij formularz. Nazwa i opis mogą być dowolne.
+2. W polu **Redirect URIs** wpisz dokładnie `http://127.0.0.1:8888/callback`.
+3. W sekcji **APIs used** zaznacz tylko **Web API**. Web Playback SDK, Android, iOS i Ads API nie są potrzebne.
+4. Zapisz, wejdź w ustawienia aplikacji i skopiuj **Client ID** oraz **Client Secret**.
+5. Dodaj swoje **nowe** konto w zakładce **User Management**. W trybie Development właściciel aplikacji potrzebuje też Spotify Premium.
+
+### Import w aplikacji okienkowej
+
+```bash
 python spotify_import_gui.py            # prawdziwy import
 python spotify_import_gui.py --demo     # pokaz bez logowania i bez zmian na koncie
 ```
 
-> W trybie Development właściciel aplikacji potrzebuje Premium, a nowe konto trzeba dodać w zakładce **User Management** w panelu Spotify.
+1. Otwórz **Ustawienia** i wklej Client ID oraz Client Secret.
+2. Kliknij **Połącz** i zaloguj się w przeglądarce **nowym** kontem.
+3. Sprawdź nazwę konta i kliknij **Importuj**.
 
-### Skrypt
-
-**Krok 1 - Eksport z Exportify**
-
-Wejdź na https://exportify.net/, zaloguj się starym kontem i pobierz **Liked Songs** jako CSV.
-Zapisz plik jako `Liked_Songs.csv` w katalogu projektu.
-
-**Krok 2 - Utwórz aplikację w Spotify Developer Dashboard**
-
-1. Wejdź na https://developer.spotify.com/dashboard/create
-2. Wypełnij formularz (nazwa i opis dowolne)
-3. W polu **Redirect URIs** wpisz dokładnie: `http://127.0.0.1:8888/callback`
-4. W sekcji **APIs used** zaznacz tylko: **Web API**
-   (Web Playback SDK, Android, iOS, Ads API - **nie są potrzebne**)
-5. Zapisz i wejdź w ustawienia aplikacji - skopiuj **Client ID** i **Client Secret**
-
-**Krok 3 - Konfiguracja `.env`**
+### Import skryptem
 
 Skopiuj plik przykładowy i uzupełnij swoje dane:
 
 ```bash
 cp env.example .env
 ```
-
-Edytuj `.env`:
 
 ```env
 SPOTIFY_CLIENT_ID=tutaj_wklej_client_id
@@ -84,52 +89,66 @@ SPOTIFY_REDIRECT_URI=http://127.0.0.1:8888/callback
 CSV_FILE=Liked_Songs.csv
 ```
 
-**Krok 4 - Instalacja zależności**
-
-```bash
-pip install spotipy pandas python-dotenv
-```
-
-**Krok 5 - Uruchomienie**
+Potem uruchom:
 
 ```bash
 python3 spotify_import_with_credentials.py
 ```
 
-Przy pierwszym uruchomieniu otworzy się przeglądarka z prośbą o autoryzację.
-Po zalogowaniu zostaniesz przekierowany na `http://127.0.0.1:8888/callback` - to normalne.
+Przy pierwszym uruchomieniu przeglądarka poprosi o zgodę dla aplikacji. Po zalogowaniu trafisz na adres `http://127.0.0.1:8888/callback` i tak ma być. Skrypt pokazuje nazwę konta oraz liczbę nowych utworów i prosi o potwierdzenie obu (wpisz `tak`).
 
-## Status projektu
-
-Aktywny (Active)
-
-## Licencja
-
-MIT - zobacz [LICENSE](LICENSE).
+Sam skrypt potrzebuje mniej pakietów: `pip install spotipy pandas python-dotenv`. Jest też `spotify_import.py`, czyli ten sam skrypt, ale z danymi wpisywanymi na początku pliku zamiast w `.env`.
 
 ## Rozwiązywanie problemów
 
-### `SpotifyOauthError: invalid_client`
+- **`SpotifyOauthError: invalid_client`:** spotipy trzyma token logowania w pliku `.cache`, a odświeżenie nie działa, gdy token wygasł albo zmieniły się dane aplikacji. Aplikacja okienkowa po prostu poprosi wtedy o ponowne logowanie. Przy skrypcie usuń plik i uruchom go jeszcze raz:
 
-Spotipy cache'uje token w pliku `.cache`. Jeśli token wygasł lub dane aplikacji się zmieniły, odświeżenie nie działa.
+  ```bash
+  rm -f .cache && python3 spotify_import_with_credentials.py
+  ```
 
-**Rozwiązanie:** usuń cache i uruchom ponownie:
+- **Przeglądarka się nie otwiera:** skopiuj adres wypisany w terminalu i wklej go do przeglądarki. W aplikacji okienkowej kliknij **Otwórz ponownie**.
+- **Przeglądarka pamięta stare konto:** kliknij na stronie Spotify **To nie Ty?** i zaloguj się nowym.
+- **Błąd 403:** dodaj nowe konto w zakładce **User Management** i sprawdź, czy właściciel aplikacji ma Premium.
+- **Port 8888 jest zajęty:** zamknij drugie okno importu albo skrypt działający w terminalu i spróbuj ponownie.
+
+## Prywatność
+
+- Aplikacja i skrypty łączą się tylko ze Spotify: żeby Cię zalogować, sprawdzić, co jest już polubione, i dodać brakujące utwory.
+- Client ID, Client Secret i token logowania zostają na Twoim komputerze, zapisane zwykłym tekstem w plikach `.env` i `.cache`. Oba są w `.gitignore`. Nigdy nie wrzucaj ich na GitHub.
+- Exportify to osobna strona, która nie jest częścią tego projektu.
+
+## Technologie
+
+- Python i Tkinter (aplikacja okienkowa)
+- [spotipy](https://github.com/spotipy-dev/spotipy) i python-dotenv
+- pandas (skrypty), Pillow (grafika aplikacji okienkowej), tkinterdnd2 (opcjonalne przeciąganie pliku)
+
+## Dla deweloperów
 
 ```bash
-rm -f .cache && python3 spotify_import_with_credentials.py
+pip install pytest
+pytest -q
 ```
 
-Zostaniesz poproszony o ponowne zalogowanie przez przeglądarkę.
+Testy sprawdzają czytanie CSV, kolejność importu i polską odmianę liczebników. GitHub Actions uruchamia je w każdym pull requeście razem ze sprawdzeniem składni (`python -m compileall`).
 
-### Przeglądarka się nie otwiera
+| Ścieżka | Co to jest |
+|---|---|
+| `spotify_import_gui.py`, `reliked/` | aplikacja okienkowa |
+| `spotify_import_with_credentials.py` | skrypt, który czyta dane z `.env` |
+| `spotify_import.py` | skrypt z danymi wpisanymi w pliku |
+| `tests/` | testy |
 
-Skopiuj URL wypisany w terminalu i wklej go ręcznie do przeglądarki.
+## Status projektu
 
-## .gitignore
+Aktywny. Znane ograniczenia:
 
-Upewnij się, że `.env` i `.cache` są w `.gitignore` - nie wrzucaj credentiali na GitHub:
+- Przenoszone są tylko polubione utwory. Playlisty, albumy i obserwowani wykonawcy nie.
+- Plików lokalnych nie da się polubić przez API Spotify. Aplikacja okienkowa je pomija, ale skrypty wysyłają każdy wiersz, więc najpierw usuń z CSV wiersze ze `spotify:local:`.
+- Interfejs jest tylko po polsku.
+- Aplikacja okienkowa bierze ikony z czcionek systemu Windows, więc na macOS i Linuksie może ich brakować.
 
-```
-.env
-.cache
-```
+## Licencja
+
+MIT, zobacz [LICENSE](LICENSE).
