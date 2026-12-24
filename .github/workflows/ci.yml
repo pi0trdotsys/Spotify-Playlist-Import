@@ -28,6 +28,6 @@ jobs:
       - name: Compile all Python files
         run: python -m compileall -q .
       - name: Install test dependencies
-        run: pip install pytest
+        run: pip install pytest python-dotenv
       - name: Test
         run: pytest -q

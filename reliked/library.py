@@ -5,6 +5,8 @@ import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .i18n import Text, number
+
 
 class CsvError(Exception):
     """Plik nie wygląda na eksport z Exportify."""
@@ -13,7 +15,7 @@ class CsvError(Exception):
 @dataclass
 class Track:
     uri: str
-    name: str
+    name: str      # puste, gdy brakuje w pliku; zastępczy tekst dobiera lista, bo zależy od języka
     artists: str
     album: str
     duration_ms: int
@@ -67,14 +69,14 @@ def load_library(path):
     """Czyta CSV jak skrypt CLI: kolumna z „track” i „uri” albo „Spotify URI”."""
     path = Path(path)
     if path.suffix.lower() != ".csv":
-        raise CsvError("Wybierz plik w formacie CSV.")
+        raise CsvError(Text("csv_wrong_format"))
     try:
         with path.open(encoding="utf-8-sig", newline="") as handle:
             reader = csv.DictReader(handle)
             columns = reader.fieldnames or []
             uri_col = _find_column(columns, "uri", "track", exact="spotify uri")
             if uri_col is None:
-                raise CsvError("Nie znaleziono kolumny z URI utworów. Czy to na pewno eksport z Exportify?")
+                raise CsvError(Text("csv_no_uri_column"))
             name_col = _find_column(columns, "track", "name")
             artist_col = _find_column(columns, "artist")
             album_col = _find_column(columns, "album", "name")
@@ -97,18 +99,18 @@ def load_library(path):
                     duration = 0
                 tracks.append(Track(
                     uri=uri,
-                    name=(row.get(name_col) or "").strip() or "Bez tytułu",
-                    artists=", ".join(names) or "Nieznany wykonawca",
+                    name=(row.get(name_col) or "").strip(),
+                    artists=", ".join(names),
                     album=(row.get(album_col) or "").strip() if album_col else "",
                     duration_ms=duration,
                     added_at=(row.get(added_col) or "").strip() if added_col else "",
                 ))
     except FileNotFoundError:
-        raise CsvError(f"Nie znaleziono pliku: {path.name}") from None
+        raise CsvError(Text("csv_not_found", name=path.name)) from None
     except (UnicodeDecodeError, csv.Error) as exc:
-        raise CsvError(f"Nie udało się odczytać pliku CSV ({exc}).") from None
+        raise CsvError(Text("csv_unreadable", error=exc)) from None
     if not tracks:
-        raise CsvError("Plik nie zawiera żadnych utworów.")
+        raise CsvError(Text("csv_empty"))
     return Library(path=path, tracks=tracks, uri_column=uri_col, artist_count=len(artists), duplicates=duplicates)
 
 
@@ -125,17 +127,4 @@ def format_duration(ms):
 
 
 def format_hours(ms):
-    return f"{ms / 3_600_000:.1f}".replace(".", ",") + " h"
-
-
-def plural(n, one, few, many):
-    """Polska odmiana: 1 utwór, 2 utwory, 5 utworów, 22 utwory, 112 utworów."""
-    if n == 1:
-        return one
-    if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14):
-        return few
-    return many
-
-
-def count(n, one, few, many):
-    return f"{n} {plural(n, one, few, many)}"
+    return number(ms / 3_600_000) + " h"

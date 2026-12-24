@@ -13,6 +13,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from .i18n import CHOICES, Text, language, tr
+
 try:
     import spotipy
     from spotipy.cache_handler import CacheFileHandler
@@ -43,6 +45,7 @@ ENV_KEYS = {
     "client_secret": "SPOTIFY_CLIENT_SECRET",
     "redirect_uri": "SPOTIFY_REDIRECT_URI",
     "csv_file": "CSV_FILE",
+    "language": "RELIKED_LANG",
 }
 
 
@@ -64,6 +67,7 @@ class Config:
     client_secret: str = ""
     redirect_uri: str = DEFAULT_REDIRECT
     csv_file: str = "Liked_Songs.csv"
+    language: str = "auto"   # auto | pl | en
 
     @property
     def complete(self):
@@ -79,21 +83,24 @@ def load_config(env_path):
         key = ENV_KEYS[attr]
         return (file_values.get(key) or os.environ.get(key) or getattr(defaults, attr)).strip()
 
-    return Config(**{attr: get(attr) for attr in ENV_KEYS})
+    config = Config(**{attr: get(attr) for attr in ENV_KEYS})
+    if config.language not in CHOICES:
+        config.language = "auto"
+    return config
 
 
-def save_config(env_path, config):
+def save_config(env_path, config, attrs=tuple(ENV_KEYS)):
     if set_key is None:
-        raise ServiceError("Zapis ustawień wymaga pakietu python-dotenv (pip install -r requirements.txt).")
+        raise ServiceError(Text("need_dotenv"))
     env_path = Path(env_path)
     env_path.touch(exist_ok=True)
-    for attr, key in ENV_KEYS.items():
-        set_key(str(env_path), key, getattr(config, attr), quote_mode="never")
+    for attr in attrs:
+        set_key(str(env_path), ENV_KEYS[attr], getattr(config, attr), quote_mode="never")
 
 
 # --- Odbiór kodu autoryzacji z przeglądarki --------------------------------
 
-PAGE = """<!doctype html><html lang="pl"><meta charset="utf-8"><title>re:liked</title>
+PAGE = """<!doctype html><html lang="{lang}"><meta charset="utf-8"><title>re:liked</title>
 <body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#08100C;color:#E9F3ED;font-family:'Segoe UI',system-ui,sans-serif">
 <div style="text-align:center;padding:24px"><div style="width:64px;height:64px;border-radius:50%;margin:0 auto 22px;background:{color};box-shadow:0 0 70px {color}88"></div>
 <h1 style="font-size:24px;font-weight:600;margin:0 0 8px">{title}</h1><p style="margin:0;color:#7F978A">{text}</p></div></body></html>"""
@@ -120,10 +127,11 @@ class _CallbackHandler(BaseHTTPRequestHandler):
         self.server.result = params
         ok = "code" in params
         page = PAGE.format(
+            lang=language(),
             color="#1ED760" if ok else "#FF6B6B",
-            title="Połączono z re:liked" if ok else "Autoryzacja przerwana",
-            text="Możesz zamknąć tę kartę i wrócić do aplikacji." if ok
-            else html.escape(f"Spotify zwróciło: {params.get('error', 'nieznany błąd')}. Wróć do aplikacji."),
+            title=tr("page_ok" if ok else "page_error"),
+            text=tr("page_ok_text") if ok
+            else html.escape(tr("page_error_text", error=params.get("error") or tr("page_unknown_error"))),
         ).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -160,7 +168,7 @@ class SpotifyService:
 
     def connect(self, cancel, on_url, interactive=True):
         if spotipy is None:
-            raise ServiceError("Brakuje pakietu spotipy (pip install -r requirements.txt).")
+            raise ServiceError(Text("need_spotipy"))
         auth = self._auth_manager()
         token = None
         cached = auth.cache_handler.get_cached_token()
@@ -181,13 +189,11 @@ class SpotifyService:
     def _authorize(self, auth, cancel, on_url):
         redirect = urlparse(self.config.redirect_uri)
         if redirect.scheme != "http" or redirect.hostname not in ("127.0.0.1", "localhost") or not redirect.port:
-            raise ServiceError("Redirect URI musi mieć postać http://127.0.0.1:<port>/callback "
-                               "— dokładnie taką jak w Spotify Developer Dashboard.")
+            raise ServiceError(Text("bad_redirect_connect"))
         try:
             server = _CallbackServer((redirect.hostname, redirect.port), redirect.path or "/")
         except OSError:
-            raise ServiceError(f"Port {redirect.port} jest zajęty. Zamknij inne okno importu "
-                               "(np. skrypt w terminalu) i spróbuj ponownie.") from None
+            raise ServiceError(Text("port_busy", port=redirect.port)) from None
         state = secrets.token_urlsafe(16)
         url = auth.get_authorize_url(state=state)
         try:
@@ -198,17 +204,17 @@ class SpotifyService:
                 if cancel.is_set():
                     raise Cancelled()
                 if time.monotonic() > deadline:
-                    raise ServiceError("Logowanie nie zostało dokończone w ciągu 5 minut. Spróbuj ponownie.")
+                    raise ServiceError(Text("login_timeout"))
                 server.handle_request()
         finally:
             server.server_close()
         params = server.result
         if "error" in params:
             if params["error"] == "access_denied":
-                raise ServiceError("Nie udzielono zgody w Spotify. Kliknij „Połącz”, aby spróbować ponownie.")
-            raise ServiceError(f"Spotify odrzuciło logowanie ({params['error']}).")
+                raise ServiceError(Text("access_denied"))
+            raise ServiceError(Text("login_rejected", error=params["error"]))
         if params.get("state") != state:
-            raise ServiceError("Odpowiedź Spotify ma niezgodny parametr state — przerwano ze względów bezpieczeństwa.")
+            raise ServiceError(Text("bad_state"))
         return params["code"]
 
     def forget(self):
@@ -265,7 +271,7 @@ class DemoService:
             if cancel.is_set():
                 raise Cancelled()
             time.sleep(0.1)
-        return {"name": "Konto demo", "id": "demo"}
+        return {"name": Text("demo_account"), "id": "demo"}
 
     def forget(self):
         pass
@@ -298,22 +304,22 @@ def is_fatal(exc):
 
 
 def describe_error(exc):
+    """Komunikat dla użytkownika jako Text, więc po zmianie języka też jest zrozumiały."""
     if isinstance(exc, ServiceError):
-        return str(exc)
+        return exc.args[0]
     if spotipy is not None:
         if isinstance(exc, SpotifyOauthError):
             if "invalid_client" in str(exc):
-                return "Spotify odrzuciło Client ID lub Client Secret. Sprawdź je w Ustawieniach."
-            return f"Błąd autoryzacji Spotify: {getattr(exc, 'error_description', None) or exc}"
+                return Text("invalid_client")
+            return Text("auth_error", error=getattr(exc, "error_description", None) or exc)
         if isinstance(exc, SpotifyException):
             if exc.http_status == 401:
-                return "Sesja Spotify wygasła. Odłącz konto i połącz je ponownie."
+                return Text("session_expired")
             if exc.http_status == 403:
-                return ("Spotify odmówiło dostępu (403). W trybie Development dodaj nowe konto w zakładce "
-                        "User Management aplikacji i upewnij się, że właściciel aplikacji ma Premium.")
+                return Text("forbidden")
             if exc.http_status == 429:
-                return "Spotify chwilowo ogranicza liczbę zapytań (429). Odczekaj minutę i spróbuj ponownie."
-            return f"Spotify zwróciło błąd {exc.http_status}: {exc.msg}"
+                return Text("rate_limited")
+            return Text("spotify_error", status=exc.http_status, error=exc.msg)
     if isinstance(exc, (NetworkError, NetworkTimeout)):
-        return "Brak połączenia ze Spotify. Sprawdź internet i spróbuj ponownie."
-    return f"Nieoczekiwany błąd: {exc}"
+        return Text("offline")
+    return Text("unexpected", error=exc)

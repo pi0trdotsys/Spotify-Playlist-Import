@@ -5,6 +5,7 @@ import queue
 import threading
 import time
 import tkinter as tk
+from dataclasses import replace
 from pathlib import Path
 from tkinter import filedialog
 
@@ -12,7 +13,8 @@ from . import images as img
 from . import service as svc
 from . import theme as t
 from .dialogs import EXPORTIFY_URL, ConfirmDialog, HelpDialog, SettingsDialog
-from .library import CsvError, count, format_hours, import_order, load_library, plural
+from .i18n import Text, choose, choose_from_args, tr
+from .library import CsvError, format_hours, import_order, load_library
 from .theme import ICON, px
 from .widgets import (Badge, Hero, Link, Panel, PillButton, ProgressBar, SearchBox, Stepper, TrackList,
                       icon_label, icon_tile, label)
@@ -60,7 +62,6 @@ class App:
         self._reset_results()
 
         root.withdraw()
-        root.title("re:liked — import polubionych utworów Spotify")
         root.configure(bg=t.BG)
         self._icons = [img.app_icon(32), img.app_icon(64)]
         root.iconphoto(True, *self._icons)
@@ -89,10 +90,11 @@ class App:
 
     def _build(self):
         root = self.root
+        root.title(tr("window_title"))
         self.hero = Hero(root, badge="DEMO" if self.demo else "v2", demo=self.demo,
                          on_settings=self.open_settings, on_help=self.open_help)
         self.hero.pack(fill="x")
-        self.stepper = Stepper(root, ["Wgraj plik CSV", "Połącz konto", "Importuj utwory"])
+        self.stepper = Stepper(root, [tr("step_file"), tr("step_account"), tr("step_import")])
         self.stepper.pack(fill="x", padx=px(40), pady=(px(2), px(22)))
         self._build_footer()
         main = tk.Frame(root, bg=t.BG)
@@ -120,28 +122,28 @@ class App:
         row = tk.Frame(bar, bg=t.BG)
         row.pack(fill="x", pady=px(11))
         label(row, "re:liked", size="tiny").pack(side="left")
-        label(row, "  /  Muzyka idzie z Tobą.", fg=t.MUTED, size="tiny").pack(side="left")
+        label(row, f"  /  {tr('motto')}", fg=t.MUTED, size="tiny").pack(side="left")
         self.footer_status = label(row, "", fg=t.MUTED, size="tiny")
         self.footer_status.pack(side="right")
         self.footer_dot = label(row, "●", size="tiny")
         self.footer_dot.pack(side="right", padx=(0, px(7)))
 
     def _build_left(self, parent):
-        self._section(parent, "01", "Twoja kolekcja").pack(fill="x", pady=(0, px(10)))
+        self._section(parent, "01", tr("collection")).pack(fill="x", pady=(0, px(10)))
         self.drop = Panel(parent, fill=t.PANEL, outline=t.LINE_STRONG, radius=16, pad=18, dashed=True)
         self.drop.pack(fill="x")
         row = tk.Frame(parent, bg=t.BG)
         row.pack(fill="x", pady=(px(10), 0))
         self.drop_msg = label(row, "", fg=t.MUTED, size="small", anchor="w", justify="left")
         self.drop_msg.pack(side="left", fill="x", expand=True)
-        Link(row, "Otwórz Exportify ↗", url=EXPORTIFY_URL).pack(side="right", anchor="n")
+        Link(row, tr("open_exportify"), url=EXPORTIFY_URL).pack(side="right", anchor="n")
 
-        self._section(parent, "02", "Konto docelowe").pack(fill="x", pady=(px(24), px(10)))
+        self._section(parent, "02", tr("target_account")).pack(fill="x", pady=(px(24), px(10)))
         self.account = Panel(parent, fill=t.PANEL, outline=t.LINE, radius=16, pad=(16, 14))
         self.account.pack(fill="x")
         self.account_msg = label(parent, "", fg=t.RED, size="small", anchor="w", justify="left")
 
-        self.import_btn = PillButton(parent, "Importuj polubione utwory", self._on_import_click,
+        self.import_btn = PillButton(parent, tr("import_liked"), self._on_import_click,
                                      icon=ICON["arrow"], height=52)
         self.import_btn.pack(fill="x", pady=(px(24), 0))
         self.progress_box = tk.Frame(parent, bg=t.BG)
@@ -151,7 +153,7 @@ class App:
         status.pack(fill="x")
         self.status_lbl = label(status, "", fg=t.MUTED, size="small", anchor="w")
         self.status_lbl.pack(side="left")
-        self.cancel_link = Link(status, "Anuluj", self._cancel, fg=t.MUTED, hover=t.RED)
+        self.cancel_link = Link(status, tr("cancel"), self._cancel, fg=t.MUTED, hover=t.RED)
         self.cancel_link.pack(side="right")
         self.banner = Panel(parent, fill=t.GREEN_SOFT, outline=t.GREEN_LINE, radius=14, pad=(16, 14))
 
@@ -160,7 +162,7 @@ class App:
         inner = tk.Frame(safety, bg=t.BG)
         inner.pack(anchor="w")
         icon_label(inner, "lock", fg=t.DIM, size="icon_xs").pack(side="left", padx=(0, px(7)))
-        label(inner, "Tylko dodajemy — nic nie znika z żadnego konta. Dane logowania zostają na tym komputerze.",
+        label(inner, tr("safety"),
               fg=t.DIM, size="tiny").pack(side="left")
 
         def wrap(event):
@@ -174,8 +176,8 @@ class App:
         body = card.body
         head = tk.Frame(body, bg=t.PANEL)
         head.pack(fill="x", padx=px(14), pady=(px(12), 0))
-        label(head, "Polubione utwory", size="h2").pack(side="left")
-        self.lib_badge = Badge(head, "brak pliku", fg=t.MUTED, outline=t.LINE_STRONG)
+        label(head, tr("liked_songs"), size="h2").pack(side="left")
+        self.lib_badge = Badge(head, tr("no_file"), fg=t.MUTED, outline=t.LINE_STRONG)
         self.lib_badge.pack(side="right")
         meta = tk.Frame(body, bg=t.PANEL)
         meta.pack(fill="x", padx=px(14), pady=(px(4), 0))
@@ -196,7 +198,7 @@ class App:
             caption.pack(fill="x")
             self.tiles.append((value, caption))
 
-        self.search = SearchBox(body, self._on_search, "Szukaj utworu, wykonawcy lub albumu")
+        self.search = SearchBox(body, self._on_search, tr("search"))
         self.search.pack(fill="x", padx=px(14), pady=(px(14), px(4)))
 
         foot = tk.Frame(body, bg=t.PANEL)
@@ -205,8 +207,8 @@ class App:
         row = tk.Frame(foot, bg=t.PANEL)
         row.pack(fill="x", padx=px(14), pady=(px(11), px(6)))
         icon_label(row, "shield", fg=t.MUTED, size="icon_xs").pack(side="left", padx=(0, px(8)))
-        label(row, "Twoja muzyka zostaje na starym koncie.", fg=t.MUTED, size="tiny").pack(side="left")
-        label(row, "dwuklik → otwórz w Spotify", fg=t.DIM, size="tiny").pack(side="right")
+        label(row, tr("stays"), fg=t.MUTED, size="tiny").pack(side="left")
+        label(row, tr("double_click"), fg=t.DIM, size="tiny").pack(side="right")
 
         self.tracklist = TrackList(body, bg=t.PANEL)
         self.tracklist.pack(fill="both", expand=True)
@@ -254,11 +256,11 @@ class App:
             self._drop_key = key
             self._fill_drop()
         if self.file_error:
-            self.drop_msg.configure(text=self.file_error, fg=t.RED)
+            self.drop_msg.configure(text=str(self.file_error), fg=t.RED)
         elif lib and lib.duplicates:
-            self.drop_msg.configure(text=f"Pominięto {count(lib.duplicates, 'powtórzony wiersz', 'powtórzone wiersze', 'powtórzonych wierszy')}.", fg=t.MUTED)
+            self.drop_msg.configure(text=tr("duplicates_skipped", rows=tr("n_rows", lib.duplicates)), fg=t.MUTED)
         else:
-            self.drop_msg.configure(text="Potrzebujesz świeżego eksportu?" if lib else "Nie masz jeszcze pliku?", fg=t.MUTED)
+            self.drop_msg.configure(text=tr("need_fresh_export" if lib else "no_file_yet"), fg=t.MUTED)
 
     def _fill_drop(self):
         p, lib = self.drop, self.library
@@ -277,11 +279,11 @@ class App:
             icon_tile(body, "playlist", size=46, radius=12).grid(row=0, column=0, rowspan=2, padx=(0, px(14)))
             label(body, lib.path.name, size="body_b", anchor="w").grid(row=0, column=1, sticky="ew")
             importable = len(lib.importable)
-            details = f"{count(importable, 'utwór', 'utwory', 'utworów')} do importu · {format_hours(lib.total_ms)}"
+            details = tr("file_details", songs=tr("n_songs", importable), hours=format_hours(lib.total_ms))
             if importable < len(lib.tracks):
-                details += f" · {len(lib.tracks) - importable} lokalnych pominiętych"
+                details += " · " + tr("local_skipped", len(lib.tracks) - importable)
             label(body, details, fg=t.MUTED, size="small", anchor="w").grid(row=1, column=1, sticky="ew", pady=(px(2), 0))
-            button = PillButton(body, "Zmień", self.choose_file, variant="outline", icon=ICON["upload"],
+            button = PillButton(body, tr("change"), self.choose_file, variant="outline", icon=ICON["upload"],
                                 icon_side="left", height=34, font_name="btn_s")
             button.grid(row=0, column=2, rowspan=2, padx=(px(12), 0))
             button.set_state(disabled=self.running)
@@ -289,14 +291,14 @@ class App:
         icon_tile(body, "upload", size=50, fill=t.GREEN if self.dragging else t.GREEN_SOFT,
                   fg=t.GREEN_INK if self.dragging else t.GREEN_HI).pack(pady=(px(6), px(12)))
         if self.dragging:
-            title, sub = "Upuść plik, aby go wczytać", "Plik CSV z Exportify"
+            title, sub = tr("drop_now"), tr("drop_now_sub")
         else:
-            title = "Przeciągnij tutaj plik CSV" if self.dnd else "Wybierz plik CSV z Exportify"
-            sub = "Eksport polubionych utworów z exportify.net"
+            title = tr("drop_here" if self.dnd else "pick_file")
+            sub = tr("pick_file_sub")
         label(body, title, size="body_b").pack()
         label(body, sub, fg=t.MUTED, size="small").pack(pady=(px(3), 0))
         if not self.dragging:
-            PillButton(body, "Wybierz plik", self.choose_file, variant="soft", icon=ICON["upload"], icon_side="left",
+            PillButton(body, tr("choose_file"), self.choose_file, variant="soft", icon=ICON["upload"], icon_side="left",
                        height=36, font_name="btn_s").pack(pady=(px(14), px(4)))
             for widget in [body, *body.winfo_children()[:-1]]:
                 widget.bind("<Button-1>", lambda e: self.choose_file())
@@ -309,7 +311,7 @@ class App:
             self._account_key = key
             self._fill_account()
         if self.auth_error:
-            self.account_msg.configure(text=self.auth_error)
+            self.account_msg.configure(text=str(self.auth_error))
             if not self.account_msg.winfo_manager():
                 self.account_msg.pack(fill="x", pady=(px(8), 0), after=self.account)
         else:
@@ -325,60 +327,60 @@ class App:
         action = None
         if svc.MISSING and not self.demo:
             icon_tile(body, "warning", size=42, fill=t.AMBER_SOFT, fg=t.AMBER).grid(row=0, column=0, padx=(0, px(14)))
-            title, sub = "Brakuje bibliotek Pythona", f"Zainstaluj: pip install -r requirements.txt ({', '.join(svc.MISSING)})"
+            title, sub = tr("missing_libraries"), tr("missing_libraries_sub", names=", ".join(svc.MISSING))
         elif not self.config.complete and not self.demo:
             icon_tile(body, "settings", size=42).grid(row=0, column=0, padx=(0, px(14)))
-            title, sub = "Skonfiguruj aplikację Spotify", "Wpisz Client ID i Client Secret z Developer Dashboard."
-            action = ("Ustawienia", self.open_settings, "soft", ICON["settings"])
+            title, sub = tr("configure"), tr("configure_sub")
+            action = (tr("settings"), self.open_settings, "soft", ICON["settings"])
         else:
             logo = tk.Canvas(body, bg=p.fill, highlightthickness=0, bd=0, width=px(42), height=px(42))
             logo.image = img.spotify_logo(px(42))
             logo.create_image(px(21), px(21), image=logo.image)
             logo.grid(row=0, column=0, padx=(0, px(14)))
             if self.phase == "auth" and self.auth_silent:
-                title, sub = "Przywracam zapisaną sesję…", "Sprawdzam token w pliku .cache."
+                title, sub = tr("restoring"), tr("restoring_sub")
             elif self.phase == "auth":
-                title = "Czekam na logowanie…"
-                sub = "Symulacja logowania w trybie demo." if self.demo else "Dokończ logowanie w przeglądarce i wybierz NOWE konto."
-                action = ("Anuluj", self._cancel, "outline", None)
+                title = tr("waiting_login")
+                sub = tr("waiting_login_demo" if self.demo else "waiting_login_sub")
+                action = (tr("cancel"), self._cancel, "outline", None)
             elif self.user:
-                title = self.user["name"]
-                sub = "Tryb demo · nic nie trafi na prawdziwe konto" if self.demo else f"Połączono · @{self.user['id']}"
-                action = ("Odłącz", self._disconnect, "outline", None)
+                title = str(self.user["name"])
+                sub = tr("demo_account_sub") if self.demo else tr("connected_as", id=self.user["id"])
+                action = (tr("disconnect"), self._disconnect, "outline", None)
             else:
-                title, sub = "Twoje nowe konto Spotify", "Tutaj trafią polubione utwory."
-                action = ("Połącz", lambda: self._connect(interactive=True), "soft", ICON["link"])
+                title, sub = tr("new_account"), tr("new_account_sub")
+                action = (tr("connect"), lambda: self._connect(interactive=True), "soft", ICON["link"])
         label(texts, title, size="body_b", anchor="w").pack(fill="x")
         sub_row = tk.Frame(texts, bg=p.fill)
         sub_row.pack(fill="x", pady=(px(2), 0))
         label(sub_row, sub, fg=t.MUTED, size="small", anchor="w").pack(side="left")
         if self.phase == "auth" and self.auth_url:
-            Link(sub_row, "Otwórz ponownie ↗", url=self.auth_url, fg=t.GREEN_HI, hover=t.TEXT).pack(side="left", padx=(px(8), 0))
+            Link(sub_row, tr("open_again"), url=self.auth_url, fg=t.GREEN_HI, hover=t.TEXT).pack(side="left", padx=(px(8), 0))
         if action:
             text, command, variant, icon = action
             button = PillButton(body, text, command, variant=variant, icon=icon, icon_side="left",
                                 height=36, font_name="btn_s")
             button.grid(row=0, column=2, padx=(px(12), 0))
-            button.set_state(disabled=self.running or (self.phase == "auth" and text != "Anuluj"))
+            button.set_state(disabled=self.running or (self.phase == "auth" and command != self._cancel))
 
     def _render_import(self):
         lib, btn = self.library, self.import_btn
         todo = len(lib.importable) if lib else 0
         if self.phase == "check":
-            btn.set_state("Sprawdzam polubione na nowym koncie…", variant="primary", icon=None, disabled=False, busy=True)
+            btn.set_state(tr("checking"), variant="primary", icon=None, disabled=False, busy=True)
         elif self.phase == "import":
-            btn.set_state(f"Importowanie… {self._percent()}%", variant="primary", icon=None, disabled=False, busy=True)
+            btn.set_state(tr("importing", percent=self._percent()), variant="primary", icon=None, disabled=False, busy=True)
         elif self.phase == "done":
-            btn.set_state("Rozpocznij od nowa", variant="outline", icon=ICON["refresh"], disabled=False, busy=False)
+            btn.set_state(tr("start_over"), variant="outline", icon=ICON["refresh"], disabled=False, busy=False)
         else:
             ready = lib is not None and self.user is not None and todo > 0 and self.phase == "idle"
-            text = f"Importuj {count(todo, 'utwór', 'utwory', 'utworów')}" if lib else "Importuj polubione utwory"
+            text = tr("import_songs", songs=tr("n_songs", todo)) if lib else tr("import_liked")
             btn.set_state(text, variant="primary", icon=ICON["arrow"], disabled=not ready, busy=False)
 
         if self.running:
             if not self.progress_box.winfo_manager():
                 self.progress_box.pack(fill="x", after=self.import_btn)
-                self.cancel_link.configure(text="Anuluj")
+                self.cancel_link.configure(text=tr("cancel"))
         else:
             self.progress.stop()
             self.progress_box.pack_forget()
@@ -398,44 +400,44 @@ class App:
         c = self.counts
         if self.phase == "check":
             self.progress.pulse()
-            found = f" · znaleziono {c['checked']}" if c["checked"] else ""
-            self.status_lbl.configure(text=f"Sprawdzam, co już jest polubione na nowym koncie{found}")
+            found = " · " + tr("checking_found", c["checked"]) if c["checked"] else ""
+            self.status_lbl.configure(text=tr("checking_status") + found)
         elif self.phase == "import":
             self.progress.set((c["added"] + c["failed"]) / max(1, c["todo"]))
-            parts = [f"{c['added']} / {c['todo']} dodanych"]
+            parts = [tr("progress_added", added=c["added"], todo=c["todo"])]
             if c["skipped"]:
-                parts.append(f"{c['skipped']} już polubionych")
+                parts.append(tr("progress_skipped", c["skipped"]))
             if c["failed"]:
-                parts.append(f"{c['failed']} {plural(c['failed'], 'błąd', 'błędy', 'błędów')}")
+                parts.append(tr("n_errors", c["failed"]))
             self.status_lbl.configure(text=" · ".join(parts))
-            self.import_btn.set_state(f"Importowanie… {self._percent()}%")
+            self.import_btn.set_state(tr("importing", percent=self._percent()))
         self._render_tiles()
 
     def _fill_banner(self):
         kind, c = self.result["kind"], self.counts
         fill, outline, accent, icon = BANNER_STYLES[kind]
-        name = self.user["name"] if self.user else "nowym koncie"
+        name = self.user["name"] if self.user else tr("this_account")
         action = None
         if kind == "ok":
-            title = f"Gotowe! Dodano {count(c['added'], 'utwór', 'utwory', 'utworów')}."
-            sub = f"Trafiły do polubionych na koncie {name}."
+            title = tr("done_title", songs=tr("n_songs", c["added"]))
+            sub = tr("done_sub", name=name)
             if c["skipped"]:
-                sub += f" {c['skipped']} było tam już wcześniej."
+                sub += " " + tr("done_skipped", c["skipped"])
         elif kind == "nothing":
-            title = "Wszystkie utwory są już polubione."
-            sub = f"Na koncie {name} nie trzeba nic dodawać."
+            title = tr("nothing_title")
+            sub = tr("nothing_sub", name=name)
         elif kind == "partial":
-            title = f"Dodano {c['added']} z {c['todo']} utworów."
-            sub = f"{c['failed']} nie udało się dodać. {self.result['message'] or ''}".strip()
-            action = ("Ponów brakujące", "soft")
+            title = tr("partial_title", added=c["added"], todo=c["todo"])
+            sub = f"{tr('partial_sub', c['failed'])} {self.result['message'] or ''}".strip()
+            action = (tr("retry_missing"), "soft")
         elif kind == "cancelled":
-            title = "Import przerwany."
-            sub = f"Dodano {c['added']} z {c['todo']}. Wznowienie pominie utwory, które już są na koncie."
-            action = ("Wznów", "soft")
+            title = tr("cancelled_title")
+            sub = tr("cancelled_sub", added=c["added"], todo=c["todo"])
+            action = (tr("resume"), "soft")
         else:
-            title = "Import zatrzymany."
-            sub = self.result["message"] or "Nieznany błąd."
-            action = ("Spróbuj ponownie", "outline")
+            title = tr("stopped_title")
+            sub = str(self.result["message"] or tr("unknown_error"))
+            action = (tr("try_again"), "outline")
         p = self.banner
         p.set_style(fill=fill, outline=outline)
         p.clear()
@@ -457,19 +459,19 @@ class App:
         lib, c = self.library, self.counts
         if self.phase in ("import", "done") and c["todo"] + c["skipped"]:
             values = [
-                (str(c["added"]), plural(c["added"], "dodany", "dodane", "dodanych"), t.GREEN_HI),
-                (str(c["skipped"]), plural(c["skipped"], "już polubiony", "już polubione", "już polubionych"), t.TEXT),
-                (str(c["failed"]), plural(c["failed"], "błąd", "błędy", "błędów"), t.RED if c["failed"] else t.TEXT),
+                (str(c["added"]), tr("added", c["added"]), t.GREEN_HI),
+                (str(c["skipped"]), tr("already_liked", c["skipped"]), t.TEXT),
+                (str(c["failed"]), tr("errors", c["failed"]), t.RED if c["failed"] else t.TEXT),
             ]
         elif lib:
             n = len(lib.tracks)
             values = [
-                (str(n), plural(n, "utwór", "utwory", "utworów"), t.TEXT),
-                (format_hours(lib.total_ms), "muzyki", t.TEXT),
-                (str(lib.artist_count), plural(lib.artist_count, "wykonawca", "wykonawców", "wykonawców"), t.TEXT),
+                (str(n), tr("songs", n), t.TEXT),
+                (format_hours(lib.total_ms), tr("music"), t.TEXT),
+                (str(lib.artist_count), tr("artists", lib.artist_count), t.TEXT),
             ]
         else:
-            values = [("—", "utworów", t.DIM), ("—", "muzyki", t.DIM), ("—", "wykonawców", t.DIM)]
+            values = [("—", tr("songs", 0), t.DIM), ("—", tr("music"), t.DIM), ("—", tr("artists", 0), t.DIM)]
         for (value_lbl, caption_lbl), (value, caption, color) in zip(self.tiles, values):
             value_lbl.configure(text=value, fg=color)
             caption_lbl.configure(text=caption)
@@ -477,20 +479,20 @@ class App:
     def _render_library(self):
         lib = self.library
         if lib:
-            self.lib_badge.set("z pliku", fg=t.GREEN_HI, outline=t.GREEN_LINE)
-            self.lib_meta.configure(text=f"{count(len(lib.tracks), 'utwór', 'utwory', 'utworów')} · {format_hours(lib.total_ms)}")
+            self.lib_badge.set(tr("from_file"), fg=t.GREEN_HI, outline=t.GREEN_LINE)
+            self.lib_meta.configure(text=f"{tr('n_songs', len(lib.tracks))} · {format_hours(lib.total_ms)}")
         else:
-            self.lib_badge.set("brak pliku", fg=t.MUTED, outline=t.LINE_STRONG)
-            self.lib_meta.configure(text="Wgraj CSV, aby zobaczyć podgląd")
+            self.lib_badge.set(tr("no_file"), fg=t.MUTED, outline=t.LINE_STRONG)
+            self.lib_meta.configure(text=tr("upload_to_preview"))
         self._render_tiles()
 
     def _render_footer(self):
         if self.demo:
-            dot, text = t.AMBER, "Tryb demo · bez logowania i bez zmian na koncie Spotify"
+            dot, text = t.AMBER, tr("footer_demo")
         elif self.user:
-            dot, text = t.GREEN, "Spotify Web API · połączono"
+            dot, text = t.GREEN, tr("footer_connected")
         else:
-            dot, text = t.DIM, "Spotify Web API · niepołączono"
+            dot, text = t.DIM, tr("footer_disconnected")
         self.footer_dot.configure(fg=dot)
         self.footer_status.configure(text=text)
 
@@ -498,9 +500,9 @@ class App:
     def choose_file(self):
         if self.running:
             return
-        path = filedialog.askopenfilename(parent=self.root, title="Wybierz eksport z Exportify",
+        path = filedialog.askopenfilename(parent=self.root, title=tr("file_dialog"),
                                           initialdir=str(self.library.path.parent if self.library else APP_DIR),
-                                          filetypes=[("Pliki CSV", "*.csv"), ("Wszystkie pliki", "*.*")])
+                                          filetypes=[(tr("csv_files"), "*.csv"), (tr("all_files"), "*.*")])
         if path:
             self.load_csv(path)
 
@@ -511,7 +513,7 @@ class App:
             library = load_library(path)
         except CsvError as exc:
             if not quiet:
-                self.file_error = str(exc)
+                self.file_error = exc
                 self._render()
             return
         self.library, self.file_error = library, None
@@ -539,15 +541,34 @@ class App:
     def _on_search(self, text):
         self.tracklist.set_query(text)
 
-    def open_settings(self):
-        SettingsDialog(self.root, self.config, self._save_settings)
+    def open_settings(self, config=None):
+        SettingsDialog(self.root, config or self.config, self._save_settings, self._change_language)
+
+    def _change_language(self, language, unsaved, close_dialog):
+        """Zapisuje język i buduje okno od nowa; plik, konto i wynik importu zostają."""
+        if self.busy:
+            raise svc.ServiceError(Text("busy"))
+        config = replace(self.config, language=language)
+        svc.save_config(ENV_PATH, config, ["language"])
+        self.config.language = choose(language)
+        close_dialog()
+        for widget in (self.hero, self.progress, self.search, self.tracklist):
+            widget.stop()
+        for child in self.root.winfo_children():
+            child.destroy()
+        self._drop_key = self._account_key = None
+        self._build()
+        if self.library:
+            self.tracklist.set_tracks(self.library.tracks)
+        self._render()
+        self.open_settings(replace(self.config, **unsaved))
 
     def open_help(self):
         HelpDialog(self.root, self.open_settings)
 
     def _save_settings(self, config):
         if self.busy:
-            raise svc.ServiceError("Poczekaj na zakończenie trwającej operacji.")
+            raise svc.ServiceError(Text("busy"))
         svc.save_config(ENV_PATH, config)
         changed = (config.client_id, config.client_secret, config.redirect_uri) != \
                   (self.config.client_id, self.config.client_secret, self.config.redirect_uri)
@@ -582,7 +603,7 @@ class App:
     def _cancel(self):
         self.cancel.set()
         if self.running:
-            self.cancel_link.configure(text="Przerywam…")
+            self.cancel_link.configure(text=tr("cancelling"))
 
     def _on_import_click(self):
         if self.phase == "done":
@@ -616,10 +637,7 @@ class App:
 
     def _on_close(self):
         if self.running:
-            ConfirmDialog(self.root, "Przerwać import?",
-                          "Utwory dodane do tej pory zostaną na koncie. Resztę możesz dodać później — "
-                          "już polubione zostaną wtedy pominięte.",
-                          "Przerwij i zamknij", self._quit)
+            ConfirmDialog(self.root, tr("quit_title"), tr("quit_text"), tr("quit_confirm"), self._quit)
         else:
             self._quit()
 
@@ -736,9 +754,11 @@ class App:
 
 
 def create_app(argv=None):
-    parser = argparse.ArgumentParser(description="re:liked — import polubionych utworów Spotify")
-    parser.add_argument("csv", nargs="?", help="plik CSV z Exportify (domyślnie CSV_FILE z .env)")
-    parser.add_argument("--demo", action="store_true", help="tryb demo: bez logowania i bez zmian na koncie")
+    choose_from_args(argv, svc.load_config(ENV_PATH).language)
+    parser = argparse.ArgumentParser(description=tr("window_title"))
+    parser.add_argument("csv", nargs="?", help=tr("arg_csv"))
+    parser.add_argument("--demo", action="store_true", help=tr("arg_demo"))
+    parser.add_argument("--lang", choices=("pl", "en"), help=tr("arg_lang"))
     args = parser.parse_args(argv)
     t.enable_dpi_awareness()
     root = None

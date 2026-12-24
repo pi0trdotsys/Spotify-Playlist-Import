@@ -2,18 +2,25 @@
 
 import pytest
 
+from reliked import i18n
+from reliked.i18n import plural, tr
 from reliked.library import (
     CsvError,
     Track,
-    count,
     format_duration,
     format_hours,
     import_order,
     load_library,
-    plural,
 )
 
 HEADER = "Track URI,Track Name,Artist Name(s),Album Name,Track Duration (ms),Added At\n"
+
+
+@pytest.fixture(autouse=True)
+def polish():
+    i18n.choose("pl")
+    yield
+    i18n.choose("auto")
 
 
 def write_csv(tmp_path, body, name="liked.csv", header=HEADER):
@@ -55,8 +62,7 @@ def test_rows_without_uri_are_ignored(tmp_path):
 def test_missing_fields_get_defaults(tmp_path):
     lib = load_library(write_csv(tmp_path, "spotify:track:a,,,,notanumber,\n"))
     track = lib.tracks[0]
-    assert track.name == "Bez tytułu"
-    assert track.artists == "Nieznany wykonawca"
+    assert track.name == track.artists == ""  # lista pokazuje wtedy „Bez tytułu” i „Nieznany wykonawca”
     assert track.duration_ms == 0
 
 
@@ -123,7 +129,7 @@ def test_polish_plural(n, word):
 
 
 def test_count_joins_number_and_word():
-    assert count(3, "utwór", "utwory", "utworów") == "3 utwory"
+    assert tr("n_songs", 3) == "3 utwory"
 
 
 def test_track_cover_index_is_stable_per_album():

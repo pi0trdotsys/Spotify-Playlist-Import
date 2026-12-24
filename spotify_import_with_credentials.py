@@ -2,10 +2,13 @@ import pandas as pd
 import spotipy
 from spotipy.oauth2 import SpotifyOAuth
 from spotipy.exceptions import SpotifyException
+import argparse
 import time
 import sys
 from dotenv import load_dotenv
 import os
+
+from reliked.i18n import choose_from_args, tr
 
 load_dotenv()
 
@@ -24,7 +27,7 @@ def load_csv(path):
     try:
         df = pd.read_csv(path)
     except FileNotFoundError:
-        print(f"❌ Nie znaleziono pliku: {path}")
+        print(tr("cli_file_missing", path=path))
         sys.exit(1)
     uri_col = None
     for col in df.columns:
@@ -35,28 +38,27 @@ def load_csv(path):
             uri_col = col
             break
     if uri_col is None:
-        print("❌ Nie znaleziono kolumny URI.")
-        print(f"   Kolumny: {list(df.columns)}")
+        print(tr("cli_no_uri"))
+        print(tr("cli_columns", columns=list(df.columns)))
         sys.exit(1)
     df = df.dropna(subset=[uri_col])
-    print(f"✅ Wczytano {len(df)} utworów.")
+    print(tr("cli_loaded", len(df)))
     return df, uri_col
 
 def get_already_liked(sp):
-    print("🔍 Sprawdzam już polubione...")
+    print(tr("cli_checking"))
     liked = set()
     results = sp.current_user_saved_tracks(limit=50)
     while results:
         for item in results["items"]:
             liked.add(item["track"]["uri"])
         results = sp.next(results) if results["next"] else None
-    print(f"   Już polubionych: {len(liked)}")
+    print(tr("cli_already", len(liked)))
     return liked
 
 def explain(error):
     if isinstance(error, SpotifyException) and error.http_status == 403:
-        return ("Spotify odmówiło dostępu (403). W trybie Development dodaj nowe konto "
-                "w zakładce User Management aplikacji i upewnij się, że właściciel aplikacji ma Premium.")
+        return tr("forbidden")
     return error
 
 def save_batch(sp, batch):
@@ -83,13 +85,18 @@ def add_tracks(sp, uris):
             print(f"   ✓ {min(i+BATCH_SIZE, total)}/{total}...", end="\r")
             time.sleep(0.3)
         except Exception as e:
-            print(f"\n⚠️  Błąd: {explain(e)}")
+            print("\n" + tr("cli_error", error=explain(e)))
             time.sleep(2)
-    print(f"\n✅ Dodano {added}/{total} utworów!")
+    print("\n" + tr("cli_added", added=added, total=total))
 
 def main():
+    choose_from_args(default=os.getenv("RELIKED_LANG"))
+    parser = argparse.ArgumentParser(description=tr("window_title"))
+    parser.add_argument("--lang", choices=("pl", "en"), help=tr("arg_lang"))
+    parser.parse_args()
+
     if not CLIENT_ID or not CLIENT_SECRET:
-        print("❌ Brak SPOTIFY_CLIENT_ID lub SPOTIFY_CLIENT_SECRET w pliku .env")
+        print(tr("cli_no_credentials"))
         sys.exit(1)
 
     print("🎵 Spotify Liked Songs Importer\n")
@@ -106,19 +113,19 @@ def main():
             raise
         print(f"❌ {explain(e)}")
         sys.exit(1)
-    print(f"👤 Zalogowano: {user['display_name']}")
-    confirm = input("Czy to poprawne konto docelowe? (tak/nie): ").strip().lower()
+    print(tr("cli_logged_in", name=user["display_name"]))
+    confirm = input(tr("cli_right_account")).strip().lower()
     if confirm not in ("tak", "t", "yes", "y"):
         sys.exit(0)
     df, uri_col = load_csv(CSV_FILE)
     all_uris = df[uri_col].tolist()
     already = get_already_liked(sp)
     new_uris = [u for u in all_uris if u not in already]
-    print(f"\n📋 Do dodania: {len(new_uris)} utworów")
+    print("\n" + tr("cli_todo", len(new_uris)))
     if not new_uris:
-        print("ℹ️  Nic do dodania.")
+        print(tr("cli_nothing"))
         return
-    confirm2 = input(f"Dodać {len(new_uris)} utworów? (tak/nie): ").strip().lower()
+    confirm2 = input(tr("cli_confirm", len(new_uris))).strip().lower()
     if confirm2 not in ("tak", "t", "yes", "y"):
         sys.exit(0)
     add_tracks(sp, new_uris)
