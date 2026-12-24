@@ -5,6 +5,7 @@ from urllib.parse import urlparse
 
 from . import images as img
 from . import theme as t
+from .i18n import tr
 from .service import Config, ServiceError
 from .theme import ICON, font, px
 from .widgets import Link, Panel, PillButton, icon_label, icon_tile, label
@@ -70,15 +71,14 @@ class SettingsDialog(Dialog):
         ("redirect_uri", "Redirect URI", False),
     )
 
-    def __init__(self, master, config, on_save):
-        super().__init__(master, "Ustawienia Spotify", width=560)
-        self.config, self.on_save = config, on_save
+    def __init__(self, master, config, on_save, on_language):
+        super().__init__(master, tr("settings_title"), width=560)
+        self.config, self.on_save, self.on_language = config, on_save, on_language
         c = self.content
-        self.heading("settings", "Aplikacja Spotify", "Dane z Spotify Developer Dashboard")
-        label(c, "Utwórz aplikację (zaznacz Web API) i dodaj w niej Redirect URI dokładnie taki jak niżej. "
-                 "Potem wklej tutaj Client ID i Client Secret.",
+        self.heading("settings", tr("app_heading"), tr("app_heading_sub"))
+        label(c, tr("app_text"),
               fg=t.MUTED, size="small", wraplength=self.inner, justify="left", anchor="w").pack(fill="x")
-        Link(c, "Otwórz Developer Dashboard ↗", url=DASHBOARD_URL).pack(anchor="w", pady=(px(6), px(18)))
+        Link(c, tr("open_dashboard"), url=DASHBOARD_URL).pack(anchor="w", pady=(px(6), px(18)))
         self.vars = {}
         for key, title, secret in self.FIELDS:
             label(c, title, fg=t.MUTED, size="small", anchor="w").pack(fill="x", pady=(0, px(6)))
@@ -86,13 +86,32 @@ class SettingsDialog(Dialog):
         note = tk.Frame(c, bg=t.BG)
         note.pack(fill="x")
         icon_label(note, "lock", fg=t.DIM, size="icon_xs").pack(side="left", padx=(0, px(8)))
-        label(note, "Zapisywane lokalnie w pliku .env (ignorowanym przez Git).", fg=t.DIM, size="tiny").pack(side="left")
+        label(note, tr("saved_locally"), fg=t.DIM, size="tiny").pack(side="left")
+        self._language_row()
         self.error = label(c, "", fg=t.RED, size="small", wraplength=self.inner, justify="left", anchor="w")
-        self.buttons(("Anuluj", self.close, "outline"), ("Zapisz", self._save, "primary"))
+        self.buttons((tr("cancel"), self.close, "outline"), (tr("save"), self._save, "primary"))
         self.bind("<Return>", lambda e: self._save())
         self.show()
         empty = next((entry for var, entry in self.vars.values() if not var.get()), None)
         (empty or next(iter(self.vars.values()))[1]).focus_set()
+
+    def _language_row(self):
+        row = tk.Frame(self.content, bg=t.BG)
+        row.pack(fill="x", pady=(px(18), 0))
+        label(row, tr("language"), fg=t.MUTED, size="small").pack(side="left", padx=(0, px(14)))
+        for choice, name in (("auto", tr("language_auto")), ("pl", "Polski"), ("en", "English")):
+            PillButton(row, name, lambda c=choice: self._set_language(c), height=30, font_name="btn_s",
+                       variant="soft" if choice == self.config.language else "outline").pack(side="left", padx=(0, px(8)))
+
+    def _set_language(self, choice):
+        """Zmienia język od razu; dane wpisane, a jeszcze niezapisane, przechodzą do nowego okna."""
+        try:
+            self.on_language(choice, self._values(), self.close)
+        except (ServiceError, OSError) as exc:
+            self._show_error(exc)
+
+    def _values(self):
+        return {key: var.get().strip() for key, (var, _entry) in self.vars.items()}
 
     def _field(self, value, secret):
         panel = Panel(self.content, fill=t.FIELD, outline=t.LINE, radius=10, pad=(12, 9))
@@ -111,50 +130,44 @@ class SettingsDialog(Dialog):
         return var, entry
 
     def _save(self):
-        values = {key: var.get().strip() for key, (var, _entry) in self.vars.items()}
+        values = self._values()
         redirect = urlparse(values["redirect_uri"])
         problem = None
         if not values["client_id"] or not values["client_secret"]:
-            problem = "Wpisz Client ID i Client Secret."
+            problem = tr("need_credentials")
         elif redirect.scheme != "http" or redirect.hostname not in ("127.0.0.1", "localhost") or not redirect.port:
-            problem = "Redirect URI musi mieć postać http://127.0.0.1:<port>/callback."
+            problem = tr("bad_redirect")
         if not problem:
             try:
-                self.on_save(Config(csv_file=self.config.csv_file, **values))
+                self.on_save(Config(csv_file=self.config.csv_file, language=self.config.language, **values))
             except (ServiceError, OSError) as exc:
-                problem = str(exc)
+                problem = exc
         if problem:
-            self.error.configure(text=problem)
-            self.error.pack(fill="x", pady=(px(12), 0), before=self.content.winfo_children()[-1])
-            self.update_idletasks()
-            self.geometry(f"{self.winfo_width()}x{self.winfo_reqheight()}")
+            self._show_error(problem)
             return
         self.close()
+
+    def _show_error(self, problem):
+        self.error.configure(text=str(problem))
+        self.error.pack(fill="x", pady=(px(12), 0), before=self.content.winfo_children()[-1])
+        self.update_idletasks()
+        self.geometry(f"{self.winfo_width()}x{self.winfo_reqheight()}")
 
 
 class HelpDialog(Dialog):
     def __init__(self, master, on_settings):
-        super().__init__(master, "Instrukcja", width=600)
-        self.heading("book", "Jak przenieść polubione utwory", "Cztery kroki, jednorazowo")
+        super().__init__(master, tr("help"), width=600)
+        self.heading("book", tr("help_heading"), tr("help_heading_sub"))
         steps = (
-            ("Wyeksportuj polubione",
-             "Na exportify.net zaloguj się STARYM kontem i pobierz „Liked Songs” jako CSV.",
-             ("Otwórz Exportify ↗", EXPORTIFY_URL)),
-            ("Utwórz aplikację Spotify",
-             "W Developer Dashboard utwórz aplikację z Web API i Redirect URI http://127.0.0.1:8888/callback. "
-             "W trybie Development dodaj NOWE konto w zakładce User Management — właściciel aplikacji musi mieć Premium.",
-             ("Otwórz Developer Dashboard ↗", DASHBOARD_URL)),
-            ("Wpisz dane aplikacji",
-             "Wklej Client ID i Client Secret w Ustawieniach — zapiszą się w pliku .env.",
-             ("Otwórz ustawienia", lambda: (self.close(), on_settings()))),
-            ("Połącz i importuj",
-             "Wybierz plik CSV, połącz NOWE konto (jeśli przeglądarka pamięta stare, kliknij „To nie Ty?”) "
-             "i kliknij Importuj. Utwory polubione wcześniej zostaną pominięte.",
-             None),
+            (tr("help_export"), tr("help_export_text"), (tr("open_exportify"), EXPORTIFY_URL)),
+            (tr("help_app"), tr("help_app_text"), (tr("open_dashboard"), DASHBOARD_URL)),
+            (tr("help_credentials"), tr("help_credentials_text"),
+             (tr("help_open_settings"), lambda: (self.close(), on_settings()))),
+            (tr("help_import"), tr("help_import_text"), None),
         )
         for number, (title, text, action) in enumerate(steps, 1):
             self._step(number, title, text, action)
-        self.buttons(("Zamknij", self.close, "outline"))
+        self.buttons((tr("close"), self.close, "outline"))
         self.show()
 
     def _step(self, number, title, text, action):
@@ -185,5 +198,5 @@ class ConfirmDialog(Dialog):
         self.heading("warning", title, fill=t.AMBER_SOFT, fg=t.AMBER)
         label(self.content, message, fg=t.MUTED, size="small", wraplength=self.inner,
               justify="left", anchor="w").pack(fill="x")
-        self.buttons(("Wróć", self.close, "outline"), (confirm_text, lambda: (self.close(), on_confirm()), "danger"))
+        self.buttons((tr("back"), self.close, "outline"), (confirm_text, lambda: (self.close(), on_confirm()), "danger"))
         self.show()

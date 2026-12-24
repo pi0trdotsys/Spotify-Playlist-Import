@@ -5,6 +5,7 @@ import webbrowser
 
 from . import images as img
 from . import theme as t
+from .i18n import tr
 from .theme import ICON, font, px
 
 
@@ -365,6 +366,11 @@ class SearchBox(Panel):
     def clear(self):
         self.var.set("")
 
+    def stop(self):
+        if self._job:
+            self.after_cancel(self._job)
+            self._job = None
+
     def _changed(self, *_):
         text = self.var.get()
         if text:
@@ -375,7 +381,11 @@ class SearchBox(Panel):
             self.clear_btn.grid_remove()
         if self._job:
             self.after_cancel(self._job)
-        self._job = self.after(140, lambda: self.on_change(self.var.get()))
+        self._job = self.after(140, self._report)
+
+    def _report(self):
+        self._job = None
+        self.on_change(self.var.get())
 
 
 class TrackList(tk.Canvas):
@@ -461,6 +471,11 @@ class TrackList(tk.Canvas):
             self._redraw()
         elif not self._anim:
             self._animate()
+
+    def stop(self):
+        if self._anim:
+            self.after_cancel(self._anim)
+            self._anim = None
 
     def _animate(self):
         self._anim = None
@@ -571,9 +586,9 @@ class TrackList(tk.Canvas):
             cover_img = img.cover(cover, track.cover_index)
             self._images.append(cover_img)
             self.create_image(x_cover, cy, image=cover_img, anchor="w")
-            self.create_text(x_text, cy - px(9), text=self._fit(track.name, "body", text_w),
+            self.create_text(x_text, cy - px(9), text=self._fit(track.name or tr("untitled"), "body", text_w),
                              font=font("body"), fill=t.TEXT, anchor="w")
-            self.create_text(x_text, cy + px(10), text=self._fit(track.artists, "small", text_w),
+            self.create_text(x_text, cy + px(10), text=self._fit(track.artists or tr("unknown_artist"), "small", text_w),
                              font=font("small"), fill=t.MUTED, anchor="w")
             self.create_text(x_time, cy, text=track.duration, font=font("mono_s"), fill=t.MUTED, anchor="e")
             status = self.statuses.get(track.uri) or (None if track.importable else "local")
@@ -584,7 +599,7 @@ class TrackList(tk.Canvas):
         self.create_rectangle(0, 0, w, head, fill=self.cget("bg"), width=0)
         hy = head / 2 - px(2)
         self.create_text(x_index, hy, text="#", font=font("tiny"), fill=t.DIM, anchor="e")
-        self.create_text(x_text, hy, text=t.spaced("TYTUŁ / WYKONAWCA"), font=font("tiny"), fill=t.DIM, anchor="w")
+        self.create_text(x_text, hy, text=t.spaced(tr("list_header")), font=font("tiny"), fill=t.DIM, anchor="w")
         self.create_text(x_time, hy, text=ICON["clock"], font=font("icon_xs"), fill=t.DIM, anchor="e")
         self.create_line(pad, head - 1, w - pad, head - 1, fill=t.LINE)
         self._draw_scrollbar(w)
@@ -607,9 +622,9 @@ class TrackList(tk.Canvas):
         self._images.append(disc)
         self.create_image(w / 2, cy, image=disc)
         if self.query:
-            icon, title, sub = "search", "Brak wyników", f"Nic nie pasuje do „{self.query}”."
+            icon, title, sub = "search", tr("no_results"), tr("no_results_sub", query=self.query)
         else:
-            icon, title, sub = "headphones", "Tu pojawi się Twoja kolekcja", "Wgraj plik CSV z Exportify, żeby zobaczyć podgląd utworów."
+            icon, title, sub = "headphones", tr("empty_title"), tr("empty_sub")
         self.create_text(w / 2, cy, text=ICON[icon], font=font("icon_l"), fill=t.MUTED)
         self.create_text(w / 2, cy + px(52), text=title, font=font("body_b"), fill=t.TEXT)
         self.create_text(w / 2, cy + px(76), text=sub, font=font("small"), fill=t.MUTED,
@@ -636,8 +651,15 @@ class Hero(tk.Canvas):
             return
         self.spinning = on
         self._draw()
+        if not on:
+            self.stop()
         if on and not self._job:
             self._tick()
+
+    def stop(self):
+        if self._job:
+            self.after_cancel(self._job)
+            self._job = None
 
     def _tick(self):
         self._job = None
@@ -687,15 +709,15 @@ class Hero(tk.Canvas):
         self.create_image(bx, cy, image=refs["badge"], anchor="w")
         self.create_text(bx + bw / 2, cy, text=self.badge, font=font("tiny"), fill=t.AMBER if self.demo else t.MUTED)
 
-        right = self._link(w - margin, cy, "Instrukcja", "book", self.on_help, "help")
-        self._link(right - px(28), cy, "Ustawienia", "settings", self.on_settings, "settings")
+        right = self._link(w - margin, cy, tr("help"), "book", self.on_help, "help")
+        self._link(right - px(28), cy, tr("settings"), "settings", self.on_settings, "settings")
 
         # Hasło.
         self.create_text(margin, header + px(34), text=t.spaced("SPOTIFY · LIKED SONGS"),
                          font=font("eyebrow"), fill=t.GREEN_HI, anchor="w")
-        self.create_text(margin, header + px(72), text="Nowe konto. Ta sama muzyka.",
+        self.create_text(margin, header + px(72), text=tr("slogan"),
                          font=font("h1"), fill=t.TEXT, anchor="w")
-        self.create_text(margin, header + px(110), text="Przenieś polubione utwory ze starego konta na nowe — bez ręcznego klikania.",
+        self.create_text(margin, header + px(110), text=tr("slogan_sub"),
                          font=font("body"), fill=t.MUTED, anchor="w")
 
         # Winyl z ramieniem gramofonu.

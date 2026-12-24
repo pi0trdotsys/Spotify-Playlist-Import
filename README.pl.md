@@ -19,7 +19,7 @@ Zmiana konta Spotify zwykle oznacza pustą listę polubionych utworów. re:liked
 
 ## Zrzuty ekranu
 
-![Okno re:liked w trakcie importu w trybie demo: po lewej plik CSV, konto docelowe i pasek postępu, po prawej lista utworów](docs/reliked.png)
+![Okno re:liked w trakcie importu w trybie demo: po lewej plik CSV, konto docelowe i pasek postępu, po prawej lista utworów](docs/reliked.pl.png)
 
 ## Funkcje
 
@@ -32,6 +32,7 @@ Zmiana konta Spotify zwykle oznacza pustą listę polubionych utworów. re:liked
 - **Tryb demo:** `--demo` pokazuje całą aplikację bez logowania i bez zmian na jakimkolwiek koncie.
 - **Przeciąganie pliku:** plik CSV można upuścić na okno (wymaga `tkinterdnd2`, które jest w `requirements.txt`).
 - **Ustawienia w aplikacji:** Client ID i Client Secret wpisujesz w oknie, zamiast ręcznie edytować `.env`.
+- **Po polsku i po angielsku:** aplikacja i skrypty używają języka systemu, a zmienisz go w ustawieniach albo opcją `--lang pl` lub `--lang en`.
 - **Gotowe na API Spotify z 2026 roku:** od marca 2026 aplikacje w trybie Development zapisują utwory przez `PUT /me/library`. Aplikacja i oba skrypty z tego korzystają, a w razie potrzeby wracają do `PUT /me/tracks`.
 
 ## Jak zacząć
@@ -87,7 +88,10 @@ SPOTIFY_CLIENT_ID=tutaj_wklej_client_id
 SPOTIFY_CLIENT_SECRET=tutaj_wklej_client_secret
 SPOTIFY_REDIRECT_URI=http://127.0.0.1:8888/callback
 CSV_FILE=Liked_Songs.csv
+RELIKED_LANG=auto
 ```
+
+`RELIKED_LANG` to język: `auto` (jak w systemie), `pl` albo `en`. Zapisuje go tu też okno ustawień aplikacji okienkowej.
 
 Potem uruchom:
 
@@ -131,13 +135,14 @@ pip install pytest
 pytest -q
 ```
 
-Testy sprawdzają czytanie CSV, kolejność importu i polską odmianę liczebników. GitHub Actions uruchamia je w każdym pull requeście razem ze sprawdzeniem składni (`python -m compileall`).
+Testy sprawdzają czytanie CSV, kolejność importu, odmianę liczebników i oba języki: brak tekstu w jednym z nich zatrzymuje testy. GitHub Actions uruchamia je w każdym pull requeście razem ze sprawdzeniem składni (`python -m compileall`).
 
 | Ścieżka | Co to jest |
 |---|---|
 | `spotify_import_gui.py`, `reliked/` | aplikacja okienkowa |
 | `spotify_import_with_credentials.py` | skrypt, który czyta dane z `.env` |
 | `spotify_import.py` | skrypt z danymi wpisanymi w pliku |
+| `reliked/i18n.py` | wszystkie teksty po polsku i angielsku |
 | `tests/` | testy |
 
 ## Status projektu
@@ -146,7 +151,6 @@ Aktywny. Znane ograniczenia:
 
 - Przenoszone są tylko polubione utwory. Playlisty, albumy i obserwowani wykonawcy nie.
 - Plików lokalnych nie da się polubić przez API Spotify. Aplikacja okienkowa je pomija, ale skrypty wysyłają każdy wiersz, więc najpierw usuń z CSV wiersze ze `spotify:local:`.
-- Interfejs jest tylko po polsku.
 - Aplikacja okienkowa bierze ikony z czcionek systemu Windows, więc na macOS i Linuksie może ich brakować.
 
 ## Licencja
